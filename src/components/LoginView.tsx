@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, Moon, Shield, Sun, UserCheck } from 'lucide-react';
+import { CheckCircle2, Database, Eye, EyeOff, KeyRound, Lock, Moon, Shield, Sun, UserCheck } from 'lucide-react';
 import type { AuthUser, UserRole } from '../types/perizinan';
 import { apiFetch } from '../utils/api';
 import { CrestLogo } from './CrestLogo';
@@ -7,6 +7,10 @@ import { CrestLogo } from './CrestLogo';
 interface LoginViewProps {
   isDark: boolean;
   onToggleTheme: () => void;
+  healthLoaded: boolean;
+  databaseMode: 'neon_postgresql' | 'preview_sandbox';
+  schemaReady: boolean;
+  schemaError: string | null;
   previewRoleSwitcherEnabled: boolean;
   needsAdminSetup: boolean;
   onLoginSuccess: (token: string, user: AuthUser) => void;
@@ -23,6 +27,10 @@ const PREVIEW_ROLES: { role: UserRole; title: string; subtitle: string }[] = [
 export function LoginView({
   isDark,
   onToggleTheme,
+  healthLoaded,
+  databaseMode,
+  schemaReady,
+  schemaError,
   previewRoleSwitcherEnabled,
   needsAdminSetup,
   onLoginSuccess,
@@ -209,6 +217,32 @@ export function LoginView({
                 )}
               </div>
 
+              {healthLoaded && databaseMode === 'neon_postgresql' && (
+                <div
+                  className={`mb-4 px-3.5 py-2.5 rounded-lg border text-xs flex items-start gap-2.5 ${
+                    schemaReady
+                      ? 'border-[#16A34A]/30 bg-[#16A34A]/10 text-[#16A34A]'
+                      : 'border-[#D97706]/40 bg-[#D97706]/10 text-[#D97706]'
+                  }`}
+                >
+                  {schemaReady ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <Database className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {schemaReady
+                        ? 'Terhubung ke Neon PostgreSQL (Produksi)'
+                        : 'Neon PostgreSQL terhubung, tabel belum siap'}
+                    </p>
+                    {!schemaReady && schemaError && (
+                      <p className="text-[11px] opacity-90">{schemaError}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {error && (
                 <div
                   role="alert"
@@ -308,7 +342,7 @@ export function LoginView({
             </div>
 
             {/* Sandbox Preview Role Switcher (only shown when preview mode is enabled on server) */}
-            {previewRoleSwitcherEnabled && (
+            {previewRoleSwitcherEnabled ? (
               <div className="pt-5 border-t border-[var(--border-subtle)]">
                 <div className="flex items-center gap-2 mb-3">
                   <Shield className="w-4 h-4 text-[#C9A24B]" />
@@ -338,7 +372,18 @@ export function LoginView({
                   ))}
                 </div>
               </div>
-            )}
+            ) : healthLoaded && databaseMode === 'neon_postgresql' ? (
+              <div className="pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] space-y-1">
+                <p className="font-semibold text-[var(--text-main)]">Akun Bawaan (seed.sql)</p>
+                <p>
+                  Username: <span className="font-mono-tabular">admin</span>,{' '}
+                  <span className="font-mono-tabular">ustadz.hanif</span>,{' '}
+                  <span className="font-mono-tabular">pak.bambang</span>,{' '}
+                  <span className="font-mono-tabular">kiai.mansyur</span>,{' '}
+                  <span className="font-mono-tabular">ibu.fatimah</span>.
+                </p>
+              </div>
+            ) : null}
           </section>
         </div>
       </main>

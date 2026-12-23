@@ -7,11 +7,11 @@
 -- ============================================================================
 
 INSERT INTO users (id, username, password_hash, nama_lengkap, role) VALUES
-  (1, 'admin',         'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$8d9f0a4b2c7e1f3d5a6b8c9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c', 'Ustadz Ahmad Fauzi (Admin)', 'admin'),
-  (2, 'ustadz.hanif',  'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$8d9f0a4b2c7e1f3d5a6b8c9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c', 'Ustadz Hanif Abdurrahman', 'musyrif'),
-  (3, 'pak.bambang',   'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$8d9f0a4b2c7e1f3d5a6b8c9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c', 'Bapak Bambang Sutrisno (Gerbang)', 'keamanan'),
-  (4, 'kiai.mansyur',  'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$8d9f0a4b2c7e1f3d5a6b8c9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c', 'KH. Mansyur Hidayatullah', 'kepsek'),
-  (5, 'ibu.fatimah',   'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$8d9f0a4b2c7e1f3d5a6b8c9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c', 'Ibu Fatimah Az-Zahra (Wali Santri)', 'ortu')
+  (1, 'admin',         'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$9ebcfcf14cfa47bbb3e6757703dd25e85b3e55546541236473b17bc26cf076e98fcc7286d23ffb17756f810962e0c10e2c6a1fe305d3ca1c179710d0f648158f', 'Ustadz Ahmad Fauzi (Admin)', 'admin'),
+  (2, 'ustadz.hanif',  'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$9ebcfcf14cfa47bbb3e6757703dd25e85b3e55546541236473b17bc26cf076e98fcc7286d23ffb17756f810962e0c10e2c6a1fe305d3ca1c179710d0f648158f', 'Ustadz Hanif Abdurrahman', 'musyrif'),
+  (3, 'pak.bambang',   'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$9ebcfcf14cfa47bbb3e6757703dd25e85b3e55546541236473b17bc26cf076e98fcc7286d23ffb17756f810962e0c10e2c6a1fe305d3ca1c179710d0f648158f', 'Bapak Bambang Sutrisno (Gerbang)', 'keamanan'),
+  (4, 'kiai.mansyur',  'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$9ebcfcf14cfa47bbb3e6757703dd25e85b3e55546541236473b17bc26cf076e98fcc7286d23ffb17756f810962e0c10e2c6a1fe305d3ca1c179710d0f648158f', 'KH. Mansyur Hidayatullah', 'kepsek'),
+  (5, 'ibu.fatimah',   'scrypt$7a4f2c91e0b84d12a6c3f8e19b2d4a70$9ebcfcf14cfa47bbb3e6757703dd25e85b3e55546541236473b17bc26cf076e98fcc7286d23ffb17756f810962e0c10e2c6a1fe305d3ca1c179710d0f648158f', 'Ibu Fatimah Az-Zahra (Wali Santri)', 'ortu')
 ON CONFLICT (username) DO NOTHING;
 
 SELECT setval('users_id_seq', (SELECT COALESCE(MAX(id), 1) FROM users));

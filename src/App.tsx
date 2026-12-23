@@ -37,6 +37,9 @@ type NavTab = 'overview' | 'approval' | 'gate' | 'executive' | 'admin';
 interface HealthResponse {
   ok: boolean;
   databaseMode: 'neon_postgresql' | 'preview_sandbox';
+  schemaReady: boolean;
+  userCount: number;
+  schemaError: string | null;
   previewRoleSwitcherEnabled: boolean;
   needsAdminSetup: boolean;
 }
@@ -63,10 +66,14 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [health, setHealth] = useState<HealthResponse>({
     ok: true,
-    databaseMode: 'preview_sandbox',
-    previewRoleSwitcherEnabled: true,
+    databaseMode: 'neon_postgresql',
+    schemaReady: true,
+    userCount: 0,
+    schemaError: null,
+    previewRoleSwitcherEnabled: false,
     needsAdminSetup: false,
   });
+  const [healthLoaded, setHealthLoaded] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [permits, setPermits] = useState<Perizinan[]>([]);
@@ -98,8 +105,9 @@ export default function App() {
     apiFetch<HealthResponse>('/api/health')
       .then((res) => setHealth(res))
       .catch(() => {
-        // Keep safe defaults
-      });
+        // Keep safe defaults (previewRoleSwitcherEnabled stays false on error)
+      })
+      .finally(() => setHealthLoaded(true));
   }, []);
 
   const refreshData = useCallback(async () => {
@@ -198,7 +206,11 @@ export default function App() {
       <LoginView
         isDark={isDark}
         onToggleTheme={() => setIsDark((v) => !v)}
-        previewRoleSwitcherEnabled={health.previewRoleSwitcherEnabled}
+        healthLoaded={healthLoaded}
+        databaseMode={health.databaseMode}
+        schemaReady={health.schemaReady}
+        schemaError={health.schemaError}
+        previewRoleSwitcherEnabled={healthLoaded && health.previewRoleSwitcherEnabled}
         needsAdminSetup={health.needsAdminSetup}
         onLoginSuccess={handleLoginSuccess}
       />

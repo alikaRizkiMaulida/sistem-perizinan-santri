@@ -21,6 +21,7 @@ import {
   findUserByRoleForPreview,
   findUserByUsername,
   getDashboardStats,
+  getDatabaseStatus,
   getPerizinanById,
   getSantriById,
   hasAnyAdminPasswordSet,
@@ -43,18 +44,19 @@ const VALID_JENIS: JenisIzin[] = [
 ];
 
 apiRouter.get('/health', async (_req: Request, res: Response) => {
-  try {
-    const neonReady = isNeonConfigured();
-    const adminClaimed = await hasAnyAdminPasswordSet();
-    res.json({
-      ok: true,
-      databaseMode: neonReady ? 'neon_postgresql' : 'preview_sandbox',
-      previewRoleSwitcherEnabled: !neonReady,
-      needsAdminSetup: !adminClaimed && !process.env.ADMIN_PASSCODE?.trim(),
-    });
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
+  const neonReady = isNeonConfigured();
+  const dbStatus = await getDatabaseStatus();
+  res.json({
+    ok: true,
+    databaseMode: neonReady ? 'neon_postgresql' : 'preview_sandbox',
+    schemaReady: dbStatus.schemaReady,
+    userCount: dbStatus.userCount,
+    schemaError: dbStatus.schemaError ?? null,
+    previewRoleSwitcherEnabled: !neonReady,
+    needsAdminSetup:
+      (!dbStatus.schemaReady || !dbStatus.adminClaimed) &&
+      !process.env.ADMIN_PASSCODE?.trim(),
+  });
 });
 
 apiRouter.post('/auth/login', async (req: Request, res: Response) => {

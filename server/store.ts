@@ -1,4 +1,4 @@
-import { getSql, isNeonConfigured } from '../lib/db.js';
+import { ensureNeonSchema, getSql, isNeonConfigured } from '../lib/db.js';
 import type {
   AuthUser,
   DashboardStats,
@@ -454,18 +454,49 @@ export async function findUserByRoleForPreview(role: UserRole): Promise<AuthUser
   return safeUser;
 }
 
-export async function hasAnyAdminPasswordSet(): Promise<boolean> {
+export async function getDatabaseStatus(): Promise<{
+  schemaReady: boolean;
+  userCount: number;
+  adminClaimed: boolean;
+  schemaError?: string;
+}> {
   if (!isNeonConfigured()) {
     const admin = memUsers.find((u) => u.role === 'admin');
-    return Boolean(admin?.password_hash);
+    return {
+      schemaReady: true,
+      userCount: memUsers.length,
+      adminClaimed: Boolean(admin?.password_hash),
+    };
   }
-  const sql = getSql();
-  const rows = await sql`
-    SELECT id, password_hash FROM users WHERE role = 'admin' LIMIT 1
-  `;
-  if (!rows.length) return false;
-  const hash = rows[0].password_hash as string | null;
-  return Boolean(hash && hash.startsWith('scrypt$'));
+  try {
+    const sql = getSql();
+    const countRows = await sql`SELECT COUNT(*)::int AS total FROM users`;
+    const userCount = Number(countRows[0]?.total ?? 0);
+    const adminRows = await sql`
+      SELECT id, password_hash FROM users WHERE role = 'admin' LIMIT 1
+    `;
+    const hash = adminRows[0]?.password_hash as string | null | undefined;
+    return {
+      schemaReady: true,
+      userCount,
+      adminClaimed: Boolean(hash && hash.startsWith('scrypt$')),
+    };
+  } catch (err) {
+    const msg = (err as Error).message || '';
+    return {
+      schemaReady: false,
+      userCount: 0,
+      adminClaimed: false,
+      schemaError: msg.includes('does not exist')
+        ? 'Tabel database belum dibuat. Jalankan schema.sql atau gunakan Setup Admin Awal.'
+        : 'Koneksi ke database Neon gagal diperiksa.',
+    };
+  }
+}
+
+export async function hasAnyAdminPasswordSet(): Promise<boolean> {
+  const status = await getDatabaseStatus();
+  return status.adminClaimed;
 }
 
 export async function setAdminPasswordClaim(passwordHash: string): Promise<AuthUser | null> {
@@ -476,15 +507,31 @@ export async function setAdminPasswordClaim(passwordHash: string): Promise<AuthU
     const { password_hash: _ignored, ...safe } = admin;
     return safe;
   }
+  await ensureNeonSchema();
   const sql = getSql();
-  const rows = await sql`
+  const updatedRows = await sql`
     UPDATE users
     SET password_hash = ${passwordHash}
     WHERE role = 'admin'
     RETURNING id, username, nama_lengkap, role, created_at
   `;
-  if (!rows.length) return null;
-  const r = rows[0] as Record<string, unknown>;
+  if (updatedRows.length) {
+    const r = updatedRows[0] as Record<string, unknown>;
+    return {
+      id: Number(r.id),
+      username: String(r.username),
+      nama_lengkap: String(r.nama_lengkap),
+      role: String(r.role) as UserRole,
+      created_at: new Date(String(r.created_at)).toISOString(),
+    };
+  }
+  const insertedRows = await sql`
+    INSERT INTO users (username, password_hash, nama_lengkap, role)
+    VALUES ('admin', ${passwordHash}, 'Administrator Ulul Albab', 'admin')
+    RETURNING id, username, nama_lengkap, role, created_at
+  `;
+  if (!insertedRows.length) return null;
+  const r = insertedRows[0] as Record<string, unknown>;
   return {
     id: Number(r.id),
     username: String(r.username),
