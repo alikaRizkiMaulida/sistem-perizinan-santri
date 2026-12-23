@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Perizinan Santri — TPQ & Pesantren Ulul Albab",
+  "description": "Sistem perizinan santri, persetujuan berjenjang musyrif, verifikasi QR gerbang keamanan, dan surat izin digital Yayasan Adrikma Ulul Albab Cileungsi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

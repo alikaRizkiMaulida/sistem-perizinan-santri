@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --primary: #2F5D7C;
+  --primary-dark: #1E3A52;
+  --secondary: #E89B5B;
+  --accent-gold: #C9A24B;
+  --bg-body: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --text-main: #1E293B;
+  --text-muted: #64748B;
+  --border-subtle: #E2E8F0;
+  --status-menunggu: #D97706;
+  --status-disetujui: #2563EB;
+  --status-keluar: #7C3AED;
+  --status-selesai: #16A34A;
+  --status-terlambat: #DC2626;
+}
+
+:root[data-theme="dark"],
+.dark {
+  --bg-body: #0F172A;
+  --bg-card: #1E293B;
+  --bg-subtle: #162032;
+  --text-main: #F1F5F9;
+  --text-muted: #94A3B8;
+  --border-subtle: #334155;
+}
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    min-height: 100vh;
+  }
+}
+
+.font-arabic {
+  font-family: 'Amiri', Georgia, serif;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  .print-only-sheet {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+}
