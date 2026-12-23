@@ -1,12 +1,24 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
+import { getPersistedSessionSecret, isNeonConfigured } from '../lib/db.js';
 import type { AuthUser, UserRole } from '../src/types/perizinan.js';
 
 const IN_MEMORY_SECRET = crypto.randomBytes(32).toString('hex');
 
-function getSessionSecret(): string {
+async function getSessionSecret(): Promise<string> {
   const envSecret = process.env.SESSION_SECRET?.trim();
-  return envSecret && envSecret.length >= 16 ? envSecret : IN_MEMORY_SECRET;
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+  if (isNeonConfigured()) {
+    try {
+      const persisted = await getPersistedSessionSecret();
+      if (persisted) return persisted;
+    } catch {
+      // Fallback to in-memory key if DB is temporarily unreachable
+    }
+  }
+  return IN_MEMORY_SECRET;
 }
 
 export function hashPassword(plain: string): string {
@@ -45,35 +57,33 @@ interface TokenPayload {
   username: string;
   role: UserRole;
   nama_lengkap: string;
+  canSwitchRole?: boolean;
   exp: number;
 }
 
-export function signSessionToken(user: AuthUser): string {
+export async function signSessionToken(user: AuthUser, canSwitchRole = false): Promise<string> {
+  const secret = await getSessionSecret();
   const payload: TokenPayload = {
     uid: user.id,
     username: user.username,
     role: user.role,
     nama_lengkap: user.nama_lengkap,
+    canSwitchRole,
     exp: Date.now() + 1000 * 60 * 60 * 12, // 12 hours
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', getSessionSecret())
-    .update(encoded)
-    .digest('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-export function verifySessionToken(token: string): TokenPayload | null {
+export async function verifySessionToken(token: string): Promise<TokenPayload | null> {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
   try {
-    const expectedSig = crypto
-      .createHmac('sha256', getSessionSecret())
-      .update(encoded)
-      .digest('base64url');
+    const secret = await getSessionSecret();
+    const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
     const a = Buffer.from(sig, 'utf8');
     const b = Buffer.from(expectedSig, 'utf8');
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
@@ -91,16 +101,21 @@ export function verifySessionToken(token: string): TokenPayload | null {
 
 export interface AuthenticatedRequest extends Request {
   authUser?: AuthUser;
+  canSwitchRole?: boolean;
 }
 
-export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export async function requireAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Sesi tidak ditemukan. Silakan masuk terlebih dahulu.' });
     return;
   }
   const token = header.slice('Bearer '.length).trim();
-  const payload = verifySessionToken(token);
+  const payload = await verifySessionToken(token);
   if (!payload) {
     res.status(401).json({ error: 'Token sesi tidak valid atau telah kedaluwarsa.' });
     return;
@@ -112,6 +127,7 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     nama_lengkap: payload.nama_lengkap,
     created_at: '',
   };
+  req.canSwitchRole = Boolean(payload.canSwitchRole);
   next();
 }
 

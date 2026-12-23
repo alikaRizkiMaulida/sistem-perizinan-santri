@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Download, Plus, Trash2, UserPlus } from 'lucide-react';
+import { Database, Download, Plus, Trash2, UserPlus } from 'lucide-react';
 import type { AuthUser, Perizinan, Santri, UserRole } from '../types/perizinan';
 import { apiFetch } from '../utils/api';
 import { exportPermitsCsv, POSISI_LABEL, ROLE_LABEL } from '../utils/format';
@@ -36,6 +36,8 @@ export function AdminManagementPanel({
   const [namaUser, setNamaUser] = useState('');
   const [role, setRole] = useState<UserRole>('musyrif');
   const [savingUser, setSavingUser] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [seedNote, setSeedNote] = useState<string | null>(null);
 
   async function loadUsers() {
     setLoadingUsers(true);
@@ -114,6 +116,27 @@ export function AdminManagementPanel({
     }
   }
 
+  async function handleSeedSample() {
+    setError(null);
+    setSeedNote(null);
+    setSeeding(true);
+    try {
+      const res = await apiFetch<{ santriAdded: number; perizinanAdded: number }>(
+        '/api/admin/seed-sample',
+        { method: 'POST', token }
+      );
+      setSeedNote(
+        `Berhasil memuat ${res.santriAdded} santri & ${res.perizinanAdded} contoh perizinan ke Neon.`
+      );
+      await loadUsers();
+      await onRefreshAll();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSeeding(false);
+    }
+  }
+
   const parentUsers = users.filter((u) => u.role === 'ortu');
 
   return (
@@ -125,15 +148,37 @@ export function AdminManagementPanel({
             Kelola master data santri, akun pengguna RBAC, dan unduh arsip perizinan CSV.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => exportPermitsCsv(permits)}
-          className="min-h-[44px] px-4 py-2 rounded-lg bg-[#2F5D7C] hover:bg-[#1E3A52] text-white text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap"
-        >
-          <Download className="w-4 h-4" />
-          <span>Export CSV Perizinan ({permits.length})</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {santriList.length === 0 && (
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={() => void handleSeedSample()}
+              className="min-h-[44px] px-4 py-2 rounded-lg border border-[#2F5D7C] text-[#2F5D7C] dark:text-[#E89B5B] dark:border-[#E89B5B] hover:bg-[#2F5D7C]/5 text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              <Database className="w-4 h-4" />
+              <span>{seeding ? 'Memuat Data...' : 'Muat Data Contoh (6 Santri & 8 Izin)'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => exportPermitsCsv(permits)}
+            className="min-h-[44px] px-4 py-2 rounded-lg bg-[#2F5D7C] hover:bg-[#1E3A52] text-white text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export CSV Perizinan ({permits.length})</span>
+          </button>
+        </div>
       </div>
+
+      {seedNote && (
+        <div
+          role="status"
+          className="px-4 py-3 rounded-xl border border-[#16A34A]/30 bg-[#16A34A]/10 text-xs font-medium text-[#16A34A]"
+        >
+          {seedNote}
+        </div>
+      )}
 
       {error && (
         <div

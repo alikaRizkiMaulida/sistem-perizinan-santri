@@ -1,12 +1,18 @@
+import crypto from 'node:crypto';
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 
 let cachedSql: NeonQueryFunction<false, false> | null = null;
+let cachedSchemaPromise: Promise<void> | null = null;
+let cachedDbSessionSecret: string | null = null;
 
 function resolveDatabaseUrl(): string | null {
   const candidates = [
     process.env.DATABASE_URL,
     process.env.POSTGRES_URL,
     process.env.NEON_DATABASE_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.DATABASE_URL_UNPOOLED,
+    process.env.POSTGRES_URL_NON_POOLING,
   ];
   for (const candidate of candidates) {
     const trimmed = candidate?.trim();
@@ -34,6 +40,13 @@ export function getSql(): NeonQueryFunction<false, false> {
 
 export async function ensureNeonSchema(): Promise<void> {
   const sql = getSql();
+  await sql`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key VARCHAR(64) PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
   await sql`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
@@ -91,4 +104,39 @@ export async function ensureNeonSchema(): Promise<void> {
       waktu_ubah TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_santri_wali_user_id ON santri(wali_user_id)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_perizinan_kode_izin ON perizinan(kode_izin)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_perizinan_santri_id ON perizinan(santri_id)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_perizinan_status ON perizinan(status)`;
+}
+
+export async function ensureNeonSchemaOnce(): Promise<void> {
+  if (!isNeonConfigured()) return;
+  if (!cachedSchemaPromise) {
+    cachedSchemaPromise = ensureNeonSchema().catch((err) => {
+      cachedSchemaPromise = null;
+      throw err;
+    });
+  }
+  await cachedSchemaPromise;
+}
+
+export async function getPersistedSessionSecret(): Promise<string | null> {
+  if (!isNeonConfigured()) return null;
+  if (cachedDbSessionSecret) return cachedDbSessionSecret;
+  await ensureNeonSchemaOnce();
+  const sql = getSql();
+  const generated = crypto.randomBytes(32).toString('hex');
+  await sql`
+    INSERT INTO app_settings (key, value)
+    VALUES ('session_secret', ${generated})
+    ON CONFLICT (key) DO NOTHING
+  `;
+  const rows = await sql`
+    SELECT value FROM app_settings WHERE key = 'session_secret' LIMIT 1
+  `;
+  const val = rows[0]?.value ? String(rows[0].value) : generated;
+  cachedDbSessionSecret = val;
+  return val;
 }

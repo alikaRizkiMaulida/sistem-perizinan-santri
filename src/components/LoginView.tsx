@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Database, Eye, EyeOff, KeyRound, Lock, Moon, Shield, Sun, UserCheck } from 'lucide-react';
 import type { AuthUser, UserRole } from '../types/perizinan';
 import { apiFetch } from '../utils/api';
@@ -14,15 +14,15 @@ interface LoginViewProps {
   schemaError: string | null;
   previewRoleSwitcherEnabled: boolean;
   needsAdminSetup: boolean;
-  onLoginSuccess: (token: string, user: AuthUser) => void;
+  onLoginSuccess: (token: string, user: AuthUser, canSwitchRole?: boolean) => void;
 }
 
-const PREVIEW_ROLES: { role: UserRole; title: string; subtitle: string }[] = [
-  { role: 'musyrif', title: 'Musyrif / Guru', subtitle: 'Ustadz Hanif · Antrean ACC & WA Ortu' },
-  { role: 'keamanan', title: 'Keamanan Gerbang', subtitle: 'Pak Bambang · Verifikasi QR & Check-In/Out' },
-  { role: 'ortu', title: 'Orang Tua / Wali', subtitle: 'Ibu Fatimah · Ajukan Izin & Kartu QR Anak' },
-  { role: 'kepsek', title: 'Kepala Sekolah', subtitle: 'KH. Mansyur · Dashboard Eksekutif & Cetak' },
-  { role: 'admin', title: 'Administrator', subtitle: 'Ustadz Ahmad · Kelola Santri, Akun & CSV' },
+const PREVIEW_ROLES: { role: UserRole; username: string; title: string; subtitle: string }[] = [
+  { role: 'admin', username: 'admin', title: 'Administrator', subtitle: 'Ustadz Ahmad · Kelola Santri, Akun & CSV' },
+  { role: 'musyrif', username: 'ustadz.hanif', title: 'Musyrif / Guru', subtitle: 'Ustadz Hanif · Antrean ACC & WA Ortu' },
+  { role: 'keamanan', username: 'pak.bambang', title: 'Keamanan Gerbang', subtitle: 'Pak Bambang · Verifikasi QR & Check-In/Out' },
+  { role: 'ortu', username: 'ibu.fatimah', title: 'Orang Tua / Wali', subtitle: 'Ibu Fatimah · Ajukan Izin & Kartu QR Anak' },
+  { role: 'kepsek', username: 'kiai.mansyur', title: 'Kepala Sekolah', subtitle: 'KH. Mansyur · Dashboard Eksekutif & Cetak' },
 ];
 
 export function LoginView({
@@ -38,24 +38,36 @@ export function LoginView({
   onLoginSuccess,
 }: LoginViewProps) {
   const [mode, setMode] = useState<'login' | 'claim'>('login');
+  const [hasAutoOpenedSetup, setHasAutoOpenedSetup] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [claimPassword, setClaimPassword] = useState('');
+  const [seedSample, setSeedSample] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [roleLoading, setRoleLoading] = useState<UserRole | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (healthLoaded && needsAdminSetup && !hasAutoOpenedSetup) {
+      setMode('claim');
+      setHasAutoOpenedSetup(true);
+    }
+  }, [healthLoaded, needsAdminSetup, hasAutoOpenedSetup]);
 
   async function handleLoginSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/login', {
-        method: 'POST',
-        body: { username, password },
-      });
-      onLoginSuccess(res.token, res.user);
+      const res = await apiFetch<{ token: string; user: AuthUser; canSwitchRole?: boolean }>(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          body: { username, password },
+        }
+      );
+      onLoginSuccess(res.token, res.user, Boolean(res.canSwitchRole));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -68,11 +80,14 @@ export function LoginView({
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/bootstrap-admin', {
-        method: 'POST',
-        body: { password: claimPassword },
-      });
-      onLoginSuccess(res.token, res.user);
+      const res = await apiFetch<{ token: string; user: AuthUser; canSwitchRole?: boolean }>(
+        '/api/auth/bootstrap-admin',
+        {
+          method: 'POST',
+          body: { password: claimPassword, seedSample },
+        }
+      );
+      onLoginSuccess(res.token, res.user, Boolean(res.canSwitchRole));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -84,11 +99,14 @@ export function LoginView({
     setError(null);
     setRoleLoading(role);
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/preview-role', {
-        method: 'POST',
-        body: { role },
-      });
-      onLoginSuccess(res.token, res.user);
+      const res = await apiFetch<{ token: string; user: AuthUser; canSwitchRole?: boolean }>(
+        '/api/auth/preview-role',
+        {
+          method: 'POST',
+          body: { role },
+        }
+      );
+      onLoginSuccess(res.token, res.user, Boolean(res.canSwitchRole));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -331,6 +349,18 @@ export function LoginView({
                       className="w-full h-11 px-3.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-body)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[#2F5D7C]"
                     />
                   </div>
+                  <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={seedSample}
+                      onChange={(e) => setSeedSample(e.target.checked)}
+                      className="mt-0.5 rounded border-[var(--border-subtle)] text-[#2F5D7C] focus:ring-[#2F5D7C]"
+                    />
+                    <span>
+                      Sertakan data contoh pesantren (5 peran, 6 santri &amp; 8 izin) agar gerbang &amp;
+                      dasbor langsung siap dicoba.
+                    </span>
+                  </label>
                   <button
                     type="submit"
                     disabled={loading}
@@ -375,30 +405,44 @@ export function LoginView({
                 </div>
               </div>
             ) : healthLoaded && databaseMode === 'neon_postgresql' ? (
-              <div className="pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] space-y-1.5">
-                {userCount > 1 ? (
-                  <>
-                    <p className="font-semibold text-[var(--text-main)]">Akun Terdaftar ({userCount} akun)</p>
-                    <p>
-                      Username bawaan <span className="font-mono-tabular">seed.sql</span>:{' '}
-                      <span className="font-mono-tabular">admin</span>,{' '}
-                      <span className="font-mono-tabular">ustadz.hanif</span>,{' '}
-                      <span className="font-mono-tabular">pak.bambang</span>,{' '}
-                      <span className="font-mono-tabular">kiai.mansyur</span>,{' '}
-                      <span className="font-mono-tabular">ibu.fatimah</span>.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-semibold text-[var(--text-main)]">
-                      Panduan Masuk Setelah Setup Admin Awal
-                    </p>
-                    <p>
-                      Gunakan username <span className="font-mono-tabular font-semibold text-[var(--text-main)]">admin</span> dan password yang baru Anda buat. Akun{' '}
-                      <span className="font-mono-tabular">ustadz.hanif</span>, gerbang, dan wali dapat dibuat setelah masuk ke menu <span className="font-semibold">Kelola Data</span> (atau dengan menjalankan <span className="font-mono-tabular">seed.sql</span> di Neon).
-                    </p>
-                  </>
-                )}
+              <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[var(--text-main)]">
+                    Pilih Cepat Username Akun ({userCount > 1 ? `${userCount} akun` : 'Admin'})
+                  </p>
+                  <span className="text-[11px] text-[var(--text-muted)]">Klik untuk isi username</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {PREVIEW_ROLES.map((item) => (
+                    <button
+                      key={item.role}
+                      type="button"
+                      onClick={() => {
+                        setMode('login');
+                        setUsername(item.username);
+                        setError(null);
+                      }}
+                      className={`min-h-[40px] px-2.5 py-1.5 rounded-lg border text-left transition-colors ${
+                        username === item.username
+                          ? 'border-[#2F5D7C] bg-[#2F5D7C]/10'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-body)] hover:border-[#2F5D7C]'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-[var(--text-main)] truncate">
+                        {item.title}
+                      </p>
+                      <p className="font-mono-tabular text-[11px] text-[var(--text-muted)] truncate">
+                        @{item.username}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Masuk sebagai <span className="font-mono-tabular font-semibold">admin</span> untuk
+                  membuka menu pindah cepat ke semua peran di dalam aplikasi, atau atur{' '}
+                  <span className="font-mono-tabular">ENABLE_DEMO_LOGIN=true</span> di Vercel jika
+                  ingin masuk 1-klik langsung dari halaman login.
+                </p>
               </div>
             ) : null}
           </section>

@@ -64,6 +64,7 @@ export default function App() {
   // Session token kept strictly in React memory (never persisted in localStorage)
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [canSwitchRole, setCanSwitchRole] = useState(false);
   const [health, setHealth] = useState<HealthResponse>({
     ok: true,
     databaseMode: 'neon_postgresql',
@@ -140,9 +141,10 @@ export default function App() {
     }
   }, [token, user, refreshData]);
 
-  function handleLoginSuccess(nextToken: string, nextUser: AuthUser) {
+  function handleLoginSuccess(nextToken: string, nextUser: AuthUser, allowSwitch = false) {
     setToken(nextToken);
     setUser(nextUser);
+    setCanSwitchRole(allowSwitch || nextUser.role === 'admin');
     setActiveTab(DEFAULT_TAB_BY_ROLE[nextUser.role]);
     setSearchQuery('');
     setStatusFilter('');
@@ -153,6 +155,7 @@ export default function App() {
   function handleLogout() {
     setToken(null);
     setUser(null);
+    setCanSwitchRole(false);
     setPermits([]);
     setSantriList([]);
     setStats(null);
@@ -162,13 +165,19 @@ export default function App() {
   }
 
   async function handleQuickSwitchRole(role: UserRole) {
-    if (!health.previewRoleSwitcherEnabled) return;
+    const useAuthenticatedSwitch = Boolean(token && (canSwitchRole || user?.role === 'admin'));
+    if (!useAuthenticatedSwitch && !health.previewRoleSwitcherEnabled) return;
     try {
-      const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/preview-role', {
-        method: 'POST',
-        body: { role },
-      });
-      handleLoginSuccess(res.token, res.user);
+      const endpoint = useAuthenticatedSwitch ? '/api/auth/switch-role' : '/api/auth/preview-role';
+      const res = await apiFetch<{ token: string; user: AuthUser; canSwitchRole?: boolean }>(
+        endpoint,
+        {
+          method: 'POST',
+          token: useAuthenticatedSwitch ? token : undefined,
+          body: { role },
+        }
+      );
+      handleLoginSuccess(res.token, res.user, Boolean(res.canSwitchRole ?? useAuthenticatedSwitch));
     } catch (err) {
       setDataError((err as Error).message);
     }
@@ -294,14 +303,14 @@ export default function App() {
           })}
         </nav>
 
-        {/* Preview Role Switcher for quick multi-role testing */}
-        {health.previewRoleSwitcherEnabled && (
+        {/* Quick Role Switcher (Available for Admin sessions & demo mode) */}
+        {(canSwitchRole || health.previewRoleSwitcherEnabled) && (
           <div className="p-4 border-t border-[var(--border-subtle)] space-y-2">
             <label
               htmlFor="desktop-role-switch"
               className="block text-[11px] font-semibold text-[var(--text-muted)]"
             >
-              Ganti Peran (Preview)
+              Akses Cepat Semua Peran
             </label>
             <select
               id="desktop-role-switch"
@@ -309,11 +318,11 @@ export default function App() {
               onChange={(e) => void handleQuickSwitchRole(e.target.value as UserRole)}
               className="w-full h-9 px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-body)] text-xs font-medium"
             >
+              <option value="admin">Administrator</option>
               <option value="musyrif">Musyrif / Guru</option>
               <option value="keamanan">Keamanan Gerbang</option>
               <option value="ortu">Orang Tua / Wali</option>
               <option value="kepsek">Kepala Sekolah</option>
-              <option value="admin">Administrator</option>
             </select>
           </div>
         )}
@@ -357,18 +366,18 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {health.previewRoleSwitcherEnabled && (
+            {(canSwitchRole || health.previewRoleSwitcherEnabled) && (
               <select
-                aria-label="Ganti peran preview"
+                aria-label="Akses cepat semua peran"
                 value={user.role}
                 onChange={(e) => void handleQuickSwitchRole(e.target.value as UserRole)}
                 className="lg:hidden h-9 px-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-body)] text-[11px] font-semibold max-w-[115px]"
               >
+                <option value="admin">Admin</option>
                 <option value="musyrif">Musyrif</option>
                 <option value="keamanan">Gerbang</option>
                 <option value="ortu">Ortu</option>
                 <option value="kepsek">Kepsek</option>
-                <option value="admin">Admin</option>
               </select>
             )}
             <button

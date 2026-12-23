@@ -18,6 +18,7 @@ import {
   createUser,
   deletePerizinan,
   deleteSantri,
+  findOrCreateRoleProfile,
   findUserByRoleForPreview,
   findUserByUsername,
   getDashboardStats,
@@ -29,6 +30,7 @@ import {
   listPerizinan,
   listSantri,
   listUsers,
+  seedSampleSantriAndPermits,
   setAdminPasswordClaim,
 } from './store.js';
 import type { JenisIzin, UserRole } from '../src/types/perizinan.js';
@@ -43,6 +45,10 @@ const VALID_JENIS: JenisIzin[] = [
   'kegiatan_luar',
 ];
 
+function isQuickLoginEnabled(): boolean {
+  return !isNeonConfigured() || process.env.ENABLE_DEMO_LOGIN?.trim() === 'true';
+}
+
 apiRouter.get('/health', async (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   const neonReady = isNeonConfigured();
@@ -53,7 +59,7 @@ apiRouter.get('/health', async (_req: Request, res: Response) => {
     schemaReady: dbStatus.schemaReady,
     userCount: dbStatus.userCount,
     schemaError: dbStatus.schemaError ?? null,
-    previewRoleSwitcherEnabled: !neonReady,
+    previewRoleSwitcherEnabled: isQuickLoginEnabled(),
     needsAdminSetup:
       (!dbStatus.schemaReady || !dbStatus.adminClaimed) &&
       !process.env.ADMIN_PASSCODE?.trim(),
@@ -83,8 +89,9 @@ apiRouter.post('/auth/login', async (req: Request, res: Response) => {
     }
 
     const { password_hash: _ignored, ...safeUser } = user;
-    const token = signSessionToken(safeUser);
-    res.json({ token, user: safeUser });
+    const canSwitchRole = safeUser.role === 'admin';
+    const token = await signSessionToken(safeUser, canSwitchRole);
+    res.json({ token, user: safeUser, canSwitchRole });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -101,7 +108,7 @@ apiRouter.post('/auth/bootstrap-admin', async (req: Request, res: Response) => {
       res.status(409).json({ error: 'Akun admin sudah diinisialisasi sebelumnya.' });
       return;
     }
-    const { password } = req.body ?? {};
+    const { password, seedSample } = req.body ?? {};
     if (typeof password !== 'string' || password.length < 8) {
       res.status(400).json({ error: 'Password admin minimal 8 karakter.' });
       return;
@@ -112,8 +119,11 @@ apiRouter.post('/auth/bootstrap-admin', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Akun admin tidak ditemukan.' });
       return;
     }
-    const token = signSessionToken(adminUser);
-    res.status(201).json({ token, user: adminUser });
+    if (seedSample !== false && isNeonConfigured()) {
+      await seedSampleSantriAndPermits();
+    }
+    const token = await signSessionToken(adminUser, true);
+    res.status(201).json({ token, user: adminUser, canSwitchRole: true });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -121,8 +131,8 @@ apiRouter.post('/auth/bootstrap-admin', async (req: Request, res: Response) => {
 
 apiRouter.post('/auth/preview-role', async (req: Request, res: Response) => {
   try {
-    if (isNeonConfigured()) {
-      res.status(403).json({ error: 'Mode preview nonaktif saat database produksi terhubung.' });
+    if (!isQuickLoginEnabled()) {
+      res.status(403).json({ error: 'Mode akses cepat belum diaktifkan pada server produksi.' });
       return;
     }
     const { role } = req.body ?? {};
@@ -135,15 +145,52 @@ apiRouter.post('/auth/preview-role', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Akun role tidak ditemukan.' });
       return;
     }
-    const token = signSessionToken(user);
-    res.json({ token, user });
+    const token = await signSessionToken(user, true);
+    res.json({ token, user, canSwitchRole: true });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
 });
 
+apiRouter.post('/auth/switch-role', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.canSwitchRole && req.authUser?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya sesi Administrator yang dapat berpindah peran cepat.' });
+      return;
+    }
+    const { role } = req.body ?? {};
+    if (typeof role !== 'string' || !VALID_ROLES.includes(role as UserRole)) {
+      res.status(400).json({ error: 'Role tidak valid.' });
+      return;
+    }
+    const targetUser = await findOrCreateRoleProfile(role as UserRole);
+    if (!targetUser) {
+      res.status(404).json({ error: 'Akun role tidak ditemukan.' });
+      return;
+    }
+    const token = await signSessionToken(targetUser, true);
+    res.json({ token, user: targetUser, canSwitchRole: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+apiRouter.post(
+  '/admin/seed-sample',
+  requireAuth,
+  requireRoles('admin'),
+  async (_req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = await seedSampleSantriAndPermits();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message });
+    }
+  }
+);
+
 apiRouter.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  res.json({ user: req.authUser });
+  res.json({ user: req.authUser, canSwitchRole: Boolean(req.canSwitchRole) });
 });
 
 apiRouter.get(
