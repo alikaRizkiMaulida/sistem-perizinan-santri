@@ -44,6 +44,7 @@ const VALID_JENIS: JenisIzin[] = [
 ];
 
 apiRouter.get('/health', async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
   const neonReady = isNeonConfigured();
   const dbStatus = await getDatabaseStatus();
   res.json({

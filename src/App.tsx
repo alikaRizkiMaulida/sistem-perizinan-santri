@@ -101,7 +101,7 @@ export default function App() {
     }
   }, [isDark]);
 
-  useEffect(() => {
+  const refreshHealth = useCallback(() => {
     apiFetch<HealthResponse>('/api/health')
       .then((res) => setHealth(res))
       .catch(() => {
@@ -109,6 +109,10 @@ export default function App() {
       })
       .finally(() => setHealthLoaded(true));
   }, []);
+
+  useEffect(() => {
+    refreshHealth();
+  }, [refreshHealth]);
 
   const refreshData = useCallback(async () => {
     if (!token) return;
@@ -143,6 +147,7 @@ export default function App() {
     setSearchQuery('');
     setStatusFilter('');
     setJenisFilter('');
+    refreshHealth();
   }
 
   function handleLogout() {
@@ -153,6 +158,7 @@ export default function App() {
     setStats(null);
     setSelectedPermitModal(null);
     setShowFormModal(false);
+    refreshHealth();
   }
 
   async function handleQuickSwitchRole(role: UserRole) {
@@ -209,6 +215,7 @@ export default function App() {
         healthLoaded={healthLoaded}
         databaseMode={health.databaseMode}
         schemaReady={health.schemaReady}
+        userCount={health.userCount}
         schemaError={health.schemaError}
         previewRoleSwitcherEnabled={healthLoaded && health.previewRoleSwitcherEnabled}
         needsAdminSetup={health.needsAdminSetup}

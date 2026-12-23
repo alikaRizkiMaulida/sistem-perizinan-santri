@@ -10,6 +10,7 @@ interface LoginViewProps {
   healthLoaded: boolean;
   databaseMode: 'neon_postgresql' | 'preview_sandbox';
   schemaReady: boolean;
+  userCount: number;
   schemaError: string | null;
   previewRoleSwitcherEnabled: boolean;
   needsAdminSetup: boolean;
@@ -30,6 +31,7 @@ export function LoginView({
   healthLoaded,
   databaseMode,
   schemaReady,
+  userCount,
   schemaError,
   previewRoleSwitcherEnabled,
   needsAdminSetup,
@@ -268,7 +270,7 @@ export function LoginView({
                       autoComplete="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Contoh: ustadz.hanif"
+                      placeholder="Contoh: admin atau ustadz.hanif"
                       className="w-full h-11 px-3.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-body)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[#2F5D7C]"
                     />
                   </div>
@@ -373,15 +375,30 @@ export function LoginView({
                 </div>
               </div>
             ) : healthLoaded && databaseMode === 'neon_postgresql' ? (
-              <div className="pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] space-y-1">
-                <p className="font-semibold text-[var(--text-main)]">Akun Bawaan (seed.sql)</p>
-                <p>
-                  Username: <span className="font-mono-tabular">admin</span>,{' '}
-                  <span className="font-mono-tabular">ustadz.hanif</span>,{' '}
-                  <span className="font-mono-tabular">pak.bambang</span>,{' '}
-                  <span className="font-mono-tabular">kiai.mansyur</span>,{' '}
-                  <span className="font-mono-tabular">ibu.fatimah</span>.
-                </p>
+              <div className="pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] space-y-1.5">
+                {userCount > 1 ? (
+                  <>
+                    <p className="font-semibold text-[var(--text-main)]">Akun Terdaftar ({userCount} akun)</p>
+                    <p>
+                      Username bawaan <span className="font-mono-tabular">seed.sql</span>:{' '}
+                      <span className="font-mono-tabular">admin</span>,{' '}
+                      <span className="font-mono-tabular">ustadz.hanif</span>,{' '}
+                      <span className="font-mono-tabular">pak.bambang</span>,{' '}
+                      <span className="font-mono-tabular">kiai.mansyur</span>,{' '}
+                      <span className="font-mono-tabular">ibu.fatimah</span>.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-[var(--text-main)]">
+                      Panduan Masuk Setelah Setup Admin Awal
+                    </p>
+                    <p>
+                      Gunakan username <span className="font-mono-tabular font-semibold text-[var(--text-main)]">admin</span> dan password yang baru Anda buat. Akun{' '}
+                      <span className="font-mono-tabular">ustadz.hanif</span>, gerbang, dan wali dapat dibuat setelah masuk ke menu <span className="font-semibold">Kelola Data</span> (atau dengan menjalankan <span className="font-mono-tabular">seed.sql</span> di Neon).
+                    </p>
+                  </>
+                )}
               </div>
             ) : null}
           </section>
